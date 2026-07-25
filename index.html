@@ -359,11 +359,17 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
         <i class="ti ti-x" style="font-size:10px;color:#fff"></i>
       </button>
     </div>
+    <button onclick="addPendiente()" style="flex-shrink:0;padding:9px 13px;font-size:12px;font-weight:700;border:1px solid #D69E2E;background:#FEF3C7;color:#B45309;border-radius:10px;cursor:pointer;white-space:nowrap" title="Anotar lo que dicta el cliente para buscarlo después"><i class="ti ti-notes" style="font-size:14px;vertical-align:-2px"></i> Anotar</button>
   </div>
   <div class="cats" id="cats" style="display:none"></div>
   <div id="subcats" style="display:none;gap:5px;margin-bottom:8px;flex-wrap:wrap"></div>
   <div class="pgrid" id="pgrid"></div>
   <!-- Botón flotante del carrito -->
+  <div id="pend-fab" onclick="abrirPendientes()" style="display:none;position:fixed;bottom:204px;right:16px;z-index:200;background:#D69E2E;color:#fff;border-radius:50px;padding:12px 18px;box-shadow:0 4px 16px rgba(214,158,46,.45);cursor:pointer;font-size:13px;font-weight:700;align-items:center;gap:8px">
+    <i class="ti ti-notes" style="font-size:18px"></i>
+    <span>Por anotar</span>
+    <span id="pend-fab-n" style="background:rgba(255,255,255,.3);border-radius:20px;padding:2px 8px;font-size:11px">0</span>
+  </div>
   <div id="sel-fab" onclick="abrirSeleccionados()" style="display:none;position:fixed;bottom:142px;right:16px;z-index:200;background:var(--b);color:#fff;border-radius:50px;padding:12px 18px;box-shadow:0 4px 16px rgba(12,68,124,.4);cursor:pointer;font-size:13px;font-weight:700;align-items:center;gap:8px">
     <i class="ti ti-list-check" style="font-size:18px"></i>
     <span>Editar productos</span>
@@ -383,6 +389,18 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
     <button onclick="cerrarSeleccionados()" style="background:none;border:none;cursor:pointer;font-size:24px;color:var(--txt3);line-height:1">&times;</button>
   </div>
   <div style="padding:12px 16px 80px"><div class="pgrid" id="sel-grid"></div></div>
+</div>
+
+<!-- Pantalla de pendientes por anotar -->
+<div id="s-pendientes" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:450;overflow-y:auto">
+  <div style="position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;z-index:5">
+    <div>
+      <div style="font-size:16px;font-weight:800;color:var(--txt)"><i class="ti ti-notes" style="color:#D69E2E;vertical-align:-2px"></i> Por anotar</div>
+      <div style="font-size:11px;color:var(--txt2);margin-top:1px">Toca uno para buscarlo y agregarlo a la venta</div>
+    </div>
+    <button onclick="cerrarPendientes()" style="background:none;border:none;cursor:pointer;font-size:24px;color:var(--txt3);line-height:1">&times;</button>
+  </div>
+  <div style="padding:12px 16px 80px"><div id="pend-lista"></div></div>
 </div>
 
 <!-- PANTALLA CARRITO -->
@@ -1477,6 +1495,85 @@ function rCliSel(){
   });
 }
 
+// ── PENDIENTES POR ANOTAR (captura rápida cuando el cliente dicta) ────────────
+let pendientes=[]; // [{id,texto}]
+let pendSeq=1;
+
+function addPendiente(){
+  const inp=document.getElementById('srch');
+  const texto=(inp?.value||'').trim();
+  if(!texto){if(inp)inp.focus();return;}
+  pendientes.push({id:pendSeq++,texto});
+  // Limpiar el buscador y dejarlo listo para el siguiente dictado
+  if(inp){inp.value='';inp.focus();}
+  const clr=document.getElementById('srch-clear');if(clr)clr.style.display='none';
+  rP();actuPendFab();guardarCarrito();
+  // Aviso breve
+  mostrarAvisoPend(texto);
+}
+function mostrarAvisoPend(texto){
+  let a=document.getElementById('pend-toast');
+  if(!a){
+    a=document.createElement('div');a.id='pend-toast';
+    a.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#D69E2E;color:#fff;padding:9px 15px;border-radius:12px;font-size:13px;font-weight:600;z-index:9999;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:90%;text-align:center';
+    document.body.appendChild(a);
+  }
+  a.textContent='Anotado: '+texto;
+  a.style.display='block';
+  clearTimeout(a._t);
+  a._t=setTimeout(()=>{if(a)a.style.display='none';},1800);
+}
+function actuPendFab(){
+  const fab=document.getElementById('pend-fab');
+  const n=document.getElementById('pend-fab-n');
+  if(!fab)return;
+  if(pendientes.length){fab.style.display='flex';if(n)n.textContent=pendientes.length;}
+  else fab.style.display='none';
+}
+function abrirPendientes(){
+  const s=document.getElementById('s-pendientes');
+  if(s){s.style.display='block';rPendientes();}
+}
+function cerrarPendientes(){
+  const s=document.getElementById('s-pendientes');
+  if(s)s.style.display='none';
+}
+function rPendientes(){
+  const c=document.getElementById('pend-lista');if(!c)return;
+  if(!pendientes.length){
+    c.innerHTML='<div class="empty" style="padding:40px 20px"><i class="ti ti-notes" style="font-size:42px;color:var(--txt3)"></i><p style="font-size:14px;font-weight:600;color:var(--txt)">Nada por anotar</p><small style="font-size:12px;color:var(--txt3);display:block;margin-top:4px">Escribe en el buscador y toca<br>&quot;Anotar&quot; mientras el cliente dicta</small></div>';
+    return;
+  }
+  c.innerHTML=pendientes.map(p=>`
+    <div style="display:flex;align-items:center;gap:11px;background:var(--card);border:1px solid #F0D28A;border-left:4px solid #D69E2E;border-radius:12px;padding:12px 13px;margin-bottom:9px">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:15px;font-weight:700;color:var(--txt)">${p.texto}</div>
+      </div>
+      <button onclick="usarPendiente(${p.id})" style="padding:7px 12px;font-size:12px;font-weight:700;border:1px solid var(--g);background:var(--gl);color:var(--gd);border-radius:8px;cursor:pointer;white-space:nowrap"><i class="ti ti-search" style="font-size:12px"></i> Buscar</button>
+      <button onclick="quitarPendiente(${p.id})" style="padding:7px 10px;font-size:12px;font-weight:600;border:1px solid #F09595;background:var(--rl);color:var(--r);border-radius:8px;cursor:pointer"><i class="ti ti-x" style="font-size:12px"></i></button>
+    </div>`).join('')+
+    `<button onclick="limpiarPendientes()" style="width:100%;margin-top:6px;padding:9px;font-size:12px;font-weight:600;border:1px solid var(--border);background:transparent;color:var(--txt2);border-radius:9px;cursor:pointer"><i class="ti ti-trash" style="font-size:12px"></i> Borrar todos los pendientes</button>`;
+}
+function usarPendiente(id){
+  const p=pendientes.find(x=>x.id===id);if(!p)return;
+  // Quitar de pendientes y poner el texto en el buscador
+  pendientes=pendientes.filter(x=>x.id!==id);
+  cerrarPendientes();
+  const inp=document.getElementById('srch');
+  if(inp){inp.value=p.texto;}
+  const clr=document.getElementById('srch-clear');if(clr)clr.style.display='flex';
+  rP();actuPendFab();guardarCarrito();
+}
+function quitarPendiente(id){
+  pendientes=pendientes.filter(x=>x.id!==id);
+  rPendientes();actuPendFab();guardarCarrito();
+}
+function limpiarPendientes(){
+  if(!confirm('¿Borrar todos los pendientes?'))return;
+  pendientes=[];
+  rPendientes();actuPendFab();guardarCarrito();
+}
+
 function abrirCarrito(){
   const c=document.getElementById('s-carrito');
   if(c){c.style.display='block';rCliSelCarrito();}
@@ -1626,6 +1723,8 @@ function guardarCarrito(){
       ncVal,
       pagoA,
       editandoPedidoId,
+      pendientes,
+      pendSeq,
       ts:Date.now()
     };
     localStorage.setItem(CART_KEY,JSON.stringify(estado));
@@ -1639,9 +1738,15 @@ function recuperarCarrito(){
     const raw=localStorage.getItem(CART_KEY);
     if(!raw)return;
     const estado=JSON.parse(raw);
-    // Solo recuperar si tiene productos y es de las últimas 12 horas
-    if(!estado.carrito||!estado.carrito.length)return;
     if(Date.now()-(estado.ts||0)>43200000){limpiarCarritoGuardado();return;}
+    // Recuperar pendientes por anotar (aunque el carrito esté vacío)
+    if(estado.pendientes&&estado.pendientes.length){
+      pendientes=estado.pendientes;
+      pendSeq=estado.pendSeq||(pendientes.length+1);
+      actuPendFab();
+    }
+    // El carrito solo si tenía productos
+    if(!estado.carrito||!estado.carrito.length)return;
     carrito=estado.carrito||[];
     cSeq=estado.cSeq||carrito.length;
     cliA=estado.cliA||{id:null,nombre:'',casero:false};
@@ -1712,7 +1817,10 @@ function rCart(){
     cont.innerHTML='<div class="empty" style="padding:20px 0"><i class="ti ti-basket" style="font-size:28px"></i><p>Agrega productos desde caja</p></div>';
     if(cc)cc.textContent='vacío';
     if(totTop)totTop.textContent='S/ 0.00';
-    actuFAB();cV();limpiarCarritoGuardado();return;
+    actuFAB();cV();
+    // Si hay pendientes por anotar, mantener el guardado; si no, limpiarlo
+    if(pendientes.length)guardarCarrito();else limpiarCarritoGuardado();
+    return;
   }
   let total=0;
   const tCls={g:'background:var(--bl);color:var(--b)',saco:'background:var(--bl);color:var(--b)',bolsa:'background:var(--gl);color:var(--gd)'};
@@ -1734,6 +1842,11 @@ function qC(key){const item=carrito.find(c=>c.cKey===key);if(item){if(item.tag==
 
 async function term(){
   if(!carrito.length){alert('El carrito está vacío');return;}
+  // Avisar si quedan productos anotados sin agregar a la venta
+  if(pendientes.length){
+    const lista=pendientes.map(p=>'• '+p.texto).join('\n');
+    if(!confirm('Tienes '+pendientes.length+' producto(s) anotados sin agregar:\n\n'+lista+'\n\n¿Terminar la venta de todas formas?'))return;
+  }
   const total=gT();const hora=new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'});
   const nom=getNom();const snapshot=[...carrito];
   const items=carrito.map(i=>{
@@ -1783,6 +1896,7 @@ async function term(){
     if(bajos.length)msg+=`\n📉 Stock bajo: ${bajos.map(p=>p.nombre+' ('+p.stock+')').join(', ')}`;
     // Limpiar modo edición y banner
     editandoPedidoId=null;
+    pendientes=[];actuPendFab();
     const banner=document.getElementById('edit-banner');if(banner)banner.style.display='none';
     // Reset completo del carrito y estado
     carrito=[];cSeq=0;
