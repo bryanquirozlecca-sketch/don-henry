@@ -653,7 +653,9 @@ function getPU(p){
   return{precio:p.precio,label:null};
 }
 function getItemSubtotal(i){const base=i.subtotalExacto!=null?i.subtotalExacto:rd2(i.precio*i.qty);return rd2(Math.max(0,base-(i.descTotal||0)));}
-function gT(){return rd2(carrito.reduce((s,i)=>s+getItemSubtotal(i),0));}
+// Redondea hacia arriba al siguiente múltiplo de 0.10 (para que el total termine en 0)
+function red10arriba(n){return Math.ceil((rd2(n)*10)-0.0001)/10;}
+function gT(){return red10arriba(carrito.reduce((s,i)=>s+getItemSubtotal(i),0));}
 function getNom(){
   if(cliA.nombre)return cliA.nombre;
   if(ncVal)return ncVal;
@@ -2453,7 +2455,7 @@ function rProds(q=''){
   }).join('');
 }
 function mSProd(l,f){document.getElementById('t-prodl').style.display=l?'block':'none';document.getElementById('t-prodf').style.display=f?'block':'none';}
-function vProds(){mSProd(true,false);rProds();}
+function vProds(){mSProd(true,false);const q=document.getElementById('prod-srch')?.value||'';rProds(q);}
 function abrirFProd(id=null){ePId=id;const p=id?prods.find(x=>x.id===id):null;tipoSel=p?.tipo||'unidad';mSProd(false,true);rFormProd(p);}
 async function duplicarProd(id){
   const p=prods.find(x=>x.id===id);if(!p)return;
