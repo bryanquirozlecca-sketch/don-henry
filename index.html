@@ -403,6 +403,20 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
   <div style="padding:12px 16px 80px"><div id="pend-lista"></div></div>
 </div>
 
+<!-- Pantalla de Unir precios (grupos) -->
+<div id="s-unir" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:450;overflow-y:auto">
+  <div style="position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;z-index:5">
+    <div>
+      <div style="font-size:16px;font-weight:800;color:var(--txt)"><i class="ti ti-link" style="color:#8B5CF6;vertical-align:-2px"></i> Unir precios</div>
+      <div style="font-size:11px;color:var(--txt2);margin-top:1px">Productos del mismo grupo comparten el precio</div>
+    </div>
+    <button onclick="cerrarUnir()" style="background:none;border:none;cursor:pointer;font-size:24px;color:var(--txt3);line-height:1">&times;</button>
+  </div>
+  <div style="padding:12px 16px 80px">
+    <div id="unir-contenido"></div>
+  </div>
+</div>
+
 <!-- PANTALLA CARRITO -->
 <div id="s-carrito" style="display:none;position:fixed;inset:0;z-index:300;background:var(--bg);overflow-y:auto;padding-bottom:80px">
   <div style="background:var(--card);border-bottom:1px solid var(--border);padding:13px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10;box-shadow:0 1px 4px rgba(0,0,0,.06)">
@@ -486,6 +500,7 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
     <div class="fl">
       <button class="bp" onclick="abrirFProd()"><i class="ti ti-plus" style="font-size:13px;vertical-align:-2px"></i> Agregar</button>
       <button class="bs" onclick="go('categorias',null)"><i class="ti ti-category" style="font-size:13px;vertical-align:-2px"></i> Cats.</button>
+      <button class="bs" onclick="abrirUnirProductos()" style="border-color:#C4A0E8;color:#8B5CF6"><i class="ti ti-link" style="font-size:13px;vertical-align:-2px"></i> Unir precios</button>
     </div>
     <div class="sw"><i class="ti ti-search"></i><input class="sinp" type="text" placeholder="Buscar producto..." id="prod-srch" oninput="rProds(this.value)"></div>
     <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
@@ -2468,6 +2483,142 @@ function rProds(q=''){
     return`<div class="pli2"><div style="display:flex;align-items:center;gap:10px">${imgEl}<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;color:var(--txt)">${p.nombre}</div><div style="font-size:11px;color:var(--txt2)">${p.cat}${p.subcategoria?' · '+p.subcategoria.split('|').filter(Boolean).join(', '):''} · ${tL[p.tipo]}</div><div style="margin-top:3px">${scLbl}</div></div><div style="font-size:15px;font-weight:700;color:var(--g)">S/${rd2(p.precio).toFixed(2)}${p.tipo==='peso'?'/kg':''}</div></div><div class="act-row"><button class="bed" onclick="abrirFProd(${p.id})"><i class="ti ti-edit" style="font-size:11px"></i> Editar</button><button style="flex:1;padding:7px;font-size:11px;border-radius:8px;cursor:pointer;font-weight:600;border:1px solid #C084FC;background:transparent;color:#7C3AED;display:flex;align-items:center;justify-content:center;gap:4px" onclick="duplicarProd(${p.id})"><i class="ti ti-copy" style="font-size:11px"></i> Duplicar</button><button class="bdl" onclick="elimProd(${p.id})"><i class="ti ti-trash" style="font-size:11px"></i> Eliminar</button></div></div>`;
   }).join('');
 }
+
+// ── GRUPOS DE PRECIO (Unir precios) ───────────────────────────────────────────
+let unirSel=new Set();
+let unirModo='crear';
+
+function abrirUnirProductos(){
+  unirSel=new Set();unirModo='crear';
+  const s=document.getElementById('s-unir');
+  if(s){s.style.display='block';rUnir();}
+}
+function cerrarUnir(){
+  const s=document.getElementById('s-unir');if(s)s.style.display='none';
+}
+function getGrupos(){
+  const map={};
+  prods.forEach(p=>{
+    if(p.grupo_precio){
+      if(!map[p.grupo_precio])map[p.grupo_precio]=[];
+      map[p.grupo_precio].push(p);
+    }
+  });
+  return map;
+}
+function rUnir(){
+  const c=document.getElementById('unir-contenido');if(!c)return;
+  const grupos=getGrupos();
+  const nombresGrupos=Object.keys(grupos);
+  let h=`<div style="display:flex;gap:6px;margin-bottom:14px">
+    <button onclick="unirModo='crear';rUnir()" style="flex:1;padding:9px;font-size:12px;font-weight:700;border-radius:9px;cursor:pointer;border:1px solid ${unirModo==='crear'?'#8B5CF6':'var(--border)'};background:${unirModo==='crear'?'#F3EDFB':'transparent'};color:${unirModo==='crear'?'#8B5CF6':'var(--txt2)'}"><i class="ti ti-plus" style="font-size:12px"></i> Crear grupo</button>
+    <button onclick="unirModo='ver';rUnir()" style="flex:1;padding:9px;font-size:12px;font-weight:700;border-radius:9px;cursor:pointer;border:1px solid ${unirModo==='ver'?'#8B5CF6':'var(--border)'};background:${unirModo==='ver'?'#F3EDFB':'transparent'};color:${unirModo==='ver'?'#8B5CF6':'var(--txt2)'}"><i class="ti ti-list" style="font-size:12px"></i> Ver grupos (${nombresGrupos.length})</button>
+  </div>`;
+  if(unirModo==='crear'){
+    h+=`<div style="font-size:12px;color:var(--txt2);margin-bottom:8px">Marca los productos que tendrán el mismo precio, luego ponle un nombre al grupo.</div>`;
+    h+=`<input type="text" id="unir-buscar" placeholder="Buscar producto para marcar..." oninput="rUnirLista(this.value)" style="width:100%;margin-bottom:10px">`;
+    h+=`<div id="unir-lista"></div>`;
+    h+=`<div style="position:sticky;bottom:0;background:var(--bg);padding:10px 0;margin-top:10px;border-top:1px solid var(--border)">
+      <div style="font-size:12px;color:var(--txt2);margin-bottom:6px"><span id="unir-count">0</span> productos marcados</div>
+      <input type="text" id="unir-nombre" placeholder="Nombre del grupo (ej: Lejías 648g)" style="width:100%;margin-bottom:8px">
+      <button onclick="guardarGrupo()" style="width:100%;padding:11px;font-size:13px;font-weight:700;border:none;border-radius:10px;background:#8B5CF6;color:#fff;cursor:pointer"><i class="ti ti-link"></i> Unir precios de estos productos</button>
+    </div>`;
+    c.innerHTML=h;
+    rUnirLista('');
+  } else {
+    if(!nombresGrupos.length){
+      h+=`<div class="empty" style="padding:40px 20px"><i class="ti ti-link-off" style="font-size:42px;color:var(--txt3)"></i><p style="font-size:14px;font-weight:600;color:var(--txt)">Sin grupos creados</p><small style="font-size:12px;color:var(--txt3);display:block;margin-top:4px">Crea un grupo para vincular precios</small></div>`;
+    } else {
+      nombresGrupos.forEach(nom=>{
+        const items=grupos[nom];
+        h+=`<div style="background:var(--card);border:1px solid var(--border);border-left:4px solid #8B5CF6;border-radius:12px;padding:13px;margin-bottom:11px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div style="font-size:14px;font-weight:800;color:var(--txt)"><i class="ti ti-link" style="color:#8B5CF6;font-size:13px"></i> ${nom}</div>
+            <button onclick="eliminarGrupo('${nom.replace(/'/g,"\\'")}')" style="padding:4px 9px;font-size:11px;font-weight:600;border:1px solid #F09595;background:var(--rl);color:var(--r);border-radius:7px;cursor:pointer">Deshacer grupo</button>
+          </div>
+          <div style="font-size:12px;color:var(--txt2);margin-bottom:6px">${items.length} productos · precio S/${rd2(items[0].precio).toFixed(2)}</div>
+          ${items.map(p=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-top:1px solid var(--bg)">
+            <span style="font-size:12px;color:var(--txt)">${p.nombre}</span>
+            <button onclick="quitarDeGrupo(${p.id})" style="padding:3px 8px;font-size:10px;border:1px solid var(--border);background:transparent;color:var(--txt2);border-radius:6px;cursor:pointer">Quitar</button>
+          </div>`).join('')}
+        </div>`;
+      });
+    }
+    c.innerHTML=h;
+  }
+}
+function rUnirLista(q){
+  const cont=document.getElementById('unir-lista');if(!cont)return;
+  q=(q||'').toLowerCase().trim();
+  let lista=prods.filter(p=>p.tipo==='unidad');
+  if(q)lista=lista.filter(p=>p.nombre.toLowerCase().includes(q));
+  lista=lista.slice(0,40);
+  cont.innerHTML=lista.map(p=>{
+    const marcado=unirSel.has(p.id);
+    const yaEnGrupo=p.grupo_precio?` · <span style="color:#8B5CF6">en "${p.grupo_precio}"</span>`:'';
+    return`<label style="display:flex;align-items:center;gap:10px;padding:9px 11px;background:var(--card);border:1px solid ${marcado?'#8B5CF6':'var(--border)'};border-radius:10px;margin-bottom:6px;cursor:pointer">
+      <input type="checkbox" ${marcado?'checked':''} onchange="toggleUnir(${p.id})" style="accent-color:#8B5CF6;width:17px;height:17px">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:600;color:var(--txt)">${p.nombre}</div>
+        <div style="font-size:11px;color:var(--txt2)">S/${rd2(p.precio).toFixed(2)}${yaEnGrupo}</div>
+      </div>
+    </label>`;
+  }).join('')||'<div style="font-size:12px;color:var(--txt3);padding:14px;text-align:center">Sin resultados</div>';
+}
+function toggleUnir(id){
+  if(unirSel.has(id))unirSel.delete(id);else unirSel.add(id);
+  const q=document.getElementById('unir-buscar')?.value||'';
+  rUnirLista(q);
+  const cnt=document.getElementById('unir-count');if(cnt)cnt.textContent=unirSel.size;
+}
+async function guardarGrupo(){
+  const nombre=document.getElementById('unir-nombre')?.value.trim();
+  if(!nombre){alert('Ponle un nombre al grupo');return;}
+  if(unirSel.size<2){alert('Marca al menos 2 productos para unir');return;}
+  const ids=[...unirSel];
+  try{
+    for(const id of ids){
+      await sb.from('productos').update({grupo_precio:nombre}).eq('id',id);
+      const p=prods.find(x=>x.id===id);if(p)p.grupo_precio=nombre;
+    }
+    const ref=prods.find(x=>x.id===ids[0]);
+    if(ref)await sincronizarPreciosGrupo(nombre,ref);
+    alert('Grupo "'+nombre+'" creado con '+ids.length+' productos. Ahora al cambiar el precio de uno, se actualizan todos.');
+    unirSel=new Set();
+    document.getElementById('unir-nombre').value='';
+    rUnir();rProds(document.getElementById('prod-srch')?.value||'');
+  }catch(e){alert('Error al crear el grupo: '+e.message);}
+}
+async function sincronizarPreciosGrupo(nombreGrupo,ref){
+  const campos=['precio','precio_kg',
+    'desc_q_on','desc_q_precio','desc_q_total',
+    'desc_m_on','desc_m_precio','desc_m_total',
+    'desc_d_on','desc_d_precio','desc_d_total',
+    'desc_cj_on','desc_cj_precio','desc_cj_total','desc_cj_uds',
+    'casero_precio'];
+  const datos={};
+  campos.forEach(c=>{if(ref[c]!==undefined&&ref[c]!==null)datos[c]=ref[c];});
+  const miembros=prods.filter(p=>p.grupo_precio===nombreGrupo&&p.id!==ref.id);
+  for(const m of miembros){
+    await sb.from('productos').update(datos).eq('id',m.id);
+    Object.assign(m,datos);
+  }
+}
+async function quitarDeGrupo(id){
+  const p=prods.find(x=>x.id===id);if(!p)return;
+  await sb.from('productos').update({grupo_precio:null}).eq('id',id);
+  p.grupo_precio=null;
+  rUnir();
+}
+async function eliminarGrupo(nombre){
+  if(!confirm('¿Deshacer el grupo "'+nombre+'"? Los productos ya no compartirán precio (mantienen el actual).'))return;
+  const miembros=prods.filter(p=>p.grupo_precio===nombre);
+  for(const m of miembros){
+    await sb.from('productos').update({grupo_precio:null}).eq('id',m.id);
+    m.grupo_precio=null;
+  }
+  rUnir();
+}
 function mSProd(l,f){document.getElementById('t-prodl').style.display=l?'block':'none';document.getElementById('t-prodf').style.display=f?'block':'none';}
 function vProds(){mSProd(true,false);const q=document.getElementById('prod-srch')?.value||'';rProds(q);}
 function abrirFProd(id=null){ePId=id;const p=id?prods.find(x=>x.id===id):null;tipoSel=p?.tipo||'unidad';mSProd(false,true);rFormProd(p);}
@@ -2661,7 +2812,9 @@ function rFormProd(p){
 
   let sectionHtml = '';
   if(tipoSel==='unidad'){
+    const avisoGrupo=p?.grupo_precio?'<div style="background:#F3EDFB;border:1px solid #C4A0E8;border-radius:9px;padding:9px 11px;margin-bottom:10px;font-size:12px;color:#7C3AED"><i class="ti ti-link" style="font-size:13px;vertical-align:-2px"></i> Este producto está en el grupo <b>"'+p.grupo_precio+'"</b>. Al cambiar su precio, se actualizará en todos los del grupo.</div>':'';
     sectionHtml =
+      avisoGrupo+
       '<div class="ff">'+
         '<label>Precio base de venta (S/)</label>'+
         '<input type="number" id="fp-p" value="'+(p?.precio||'')+'" step="0.10" min="0" oninput="fRec()">'+
@@ -2830,7 +2983,15 @@ async function guardarProd(){
     const imgFile=document.getElementById('fp-img')?.files[0];
     if(imgFile){try{datos.imagen_url=await subirImagen(imgFile,ePId);}catch(e){console.error('Error subiendo imagen',e);}}
     else if(imgQuitada){datos.imagen_url='';}
-    await sb.from('productos').update(datos).eq('id',ePId);const idx=prods.findIndex(x=>x.id===ePId);if(idx>=0){prods[idx]={...prods[idx],...datos};initE(prods[idx]);}toastEl('tp-toast','tp-txt',`"${nom}" actualizado`);}
+    await sb.from('productos').update(datos).eq('id',ePId);const idx=prods.findIndex(x=>x.id===ePId);if(idx>=0){prods[idx]={...prods[idx],...datos};initE(prods[idx]);}
+    // Si el producto está en un grupo de precio, actualizar a todos los del grupo
+    const prodEditado=prods.find(x=>x.id===ePId);
+    if(prodEditado&&prodEditado.grupo_precio){
+      await sincronizarPreciosGrupo(prodEditado.grupo_precio,prodEditado);
+      toastEl('tp-toast','tp-txt',`"${nom}" y su grupo actualizados`);
+    }else{
+      toastEl('tp-toast','tp-txt',`"${nom}" actualizado`);
+    }}
   else{
     const{data}=await sb.from('productos').insert(datos).select().single();
     if(data){
