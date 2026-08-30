@@ -359,6 +359,7 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
         <i class="ti ti-x" style="font-size:10px;color:#fff"></i>
       </button>
     </div>
+    <button id="btn-numexacto" onclick="toggleNumExacto()" style="flex-shrink:0;padding:9px 12px;font-size:12px;font-weight:700;border:1px solid var(--border);background:transparent;color:var(--txt2);border-radius:10px;cursor:pointer;white-space:nowrap" title="Cuando está activo, el número cuenta en la búsqueda (ej: marsella 750)"><i class="ti ti-hash" style="font-size:14px;vertical-align:-2px"></i> 123</button>
     <button onclick="addPendiente()" style="flex-shrink:0;padding:9px 13px;font-size:12px;font-weight:700;border:1px solid #D69E2E;background:#FEF3C7;color:#B45309;border-radius:10px;cursor:pointer;white-space:nowrap" title="Anotar lo que dicta el cliente para buscarlo después"><i class="ti ti-notes" style="font-size:14px;vertical-align:-2px"></i> Anotar</button>
   </div>
   <div class="cats" id="cats" style="display:none"></div>
@@ -704,8 +705,30 @@ function limpiarCant(words){
   });
   return filtradas.length?filtradas:words;
 }
+// Modo búsqueda exacta: cuando está activo, los números SÍ cuentan (ej: buscar "marsella 750")
+let modoNumExacto=false;
+function toggleNumExacto(){
+  modoNumExacto=!modoNumExacto;
+  const btn=document.getElementById('btn-numexacto');
+  if(btn){
+    if(modoNumExacto){
+      btn.style.background='#8B5CF6';btn.style.color='#fff';btn.style.borderColor='#8B5CF6';
+    }else{
+      btn.style.background='transparent';btn.style.color='var(--txt2)';btn.style.borderColor='var(--border)';
+    }
+  }
+  rP();
+  const inp=document.getElementById('srch');if(inp)inp.focus();
+}
 // Búsqueda multi-palabra: ignora cantidades, todas las palabras restantes deben aparecer
-const matchQ=(texto,q)=>{if(!q)return true;let words=q.trim().split(/\s+/).filter(Boolean);words=limpiarCant(words);const t=norm(texto);return words.every(w=>t.includes(norm(w)));};
+const matchQ=(texto,q)=>{
+  if(!q)return true;
+  let words=q.trim().split(/\s+/).filter(Boolean);
+  // Si el modo número exacto está activo, NO limpiar los números (deben coincidir)
+  if(!modoNumExacto)words=limpiarCant(words);
+  const t=norm(texto);
+  return words.every(w=>t.includes(norm(w)));
+};
 async function loadAll(){
   try{
     const[{data:c},{data:p},{data:cl},{data:e},{data:d},{data:lc}]=await Promise.all([
@@ -2514,6 +2537,23 @@ function rUnir(){
     <button onclick="unirModo='crear';rUnir()" style="flex:1;padding:9px;font-size:12px;font-weight:700;border-radius:9px;cursor:pointer;border:1px solid ${unirModo==='crear'?'#8B5CF6':'var(--border)'};background:${unirModo==='crear'?'#F3EDFB':'transparent'};color:${unirModo==='crear'?'#8B5CF6':'var(--txt2)'}"><i class="ti ti-plus" style="font-size:12px"></i> Crear grupo</button>
     <button onclick="unirModo='ver';rUnir()" style="flex:1;padding:9px;font-size:12px;font-weight:700;border-radius:9px;cursor:pointer;border:1px solid ${unirModo==='ver'?'#8B5CF6':'var(--border)'};background:${unirModo==='ver'?'#F3EDFB':'transparent'};color:${unirModo==='ver'?'#8B5CF6':'var(--txt2)'}"><i class="ti ti-list" style="font-size:12px"></i> Ver grupos (${nombresGrupos.length})</button>
   </div>`;
+  if(unirModo==='agregar'){
+    // Modo: agregar productos a un grupo existente
+    h=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+      <button onclick="unirModo='ver';grupoDestino=null;rUnir()" style="padding:8px 12px;font-size:12px;font-weight:600;border:1px solid var(--border);background:transparent;color:var(--txt2);border-radius:9px;cursor:pointer"><i class="ti ti-arrow-left"></i> Volver</button>
+      <div style="font-size:13px;font-weight:700;color:#8B5CF6">Agregar a "${grupoDestino}"</div>
+    </div>`;
+    h+=`<div style="font-size:12px;color:var(--txt2);margin-bottom:8px">Marca los productos que quieres sumar a este grupo. Tomarán el precio del grupo.</div>`;
+    h+=`<input type="text" id="unir-buscar" placeholder="Buscar producto para marcar..." oninput="rUnirLista(this.value)" style="width:100%;margin-bottom:10px">`;
+    h+=`<div id="unir-lista"></div>`;
+    h+=`<div style="position:sticky;bottom:0;background:var(--bg);padding:10px 0;margin-top:10px;border-top:1px solid var(--border)">
+      <div style="font-size:12px;color:var(--txt2);margin-bottom:6px"><span id="unir-count">0</span> productos marcados</div>
+      <button onclick="confirmarAgregarAGrupo()" style="width:100%;padding:11px;font-size:13px;font-weight:700;border:none;border-radius:10px;background:#8B5CF6;color:#fff;cursor:pointer"><i class="ti ti-plus"></i> Agregar al grupo "${grupoDestino}"</button>
+    </div>`;
+    c.innerHTML=h;
+    rUnirLista('');
+    return;
+  }
   if(unirModo==='crear'){
     h+=`<div style="font-size:12px;color:var(--txt2);margin-bottom:8px">Marca los productos que tendrán el mismo precio, luego ponle un nombre al grupo.</div>`;
     h+=`<input type="text" id="unir-buscar" placeholder="Buscar producto para marcar..." oninput="rUnirLista(this.value)" style="width:100%;margin-bottom:10px">`;
@@ -2531,6 +2571,8 @@ function rUnir(){
     } else {
       nombresGrupos.forEach(nom=>{
         const items=grupos[nom];
+        // Etiquetas comunes del grupo (las que tienen TODOS los productos del grupo)
+        const etiquetasComunes=getEtiquetasGrupo(nom);
         h+=`<div style="background:var(--card);border:1px solid var(--border);border-left:4px solid #8B5CF6;border-radius:12px;padding:13px;margin-bottom:11px">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
             <div style="font-size:14px;font-weight:800;color:var(--txt)"><i class="ti ti-link" style="color:#8B5CF6;font-size:13px"></i> ${nom}</div>
@@ -2541,6 +2583,14 @@ function rUnir(){
             <span style="font-size:12px;color:var(--txt)">${p.nombre}</span>
             <button onclick="quitarDeGrupo(${p.id})" style="padding:3px 8px;font-size:10px;border:1px solid var(--border);background:transparent;color:var(--txt2);border-radius:6px;cursor:pointer">Quitar</button>
           </div>`).join('')}
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+            <button onclick="abrirAgregarAGrupo('${nom.replace(/'/g,"\\'")}')" style="width:100%;padding:8px;font-size:12px;font-weight:600;border:1px solid #8B5CF6;background:#F3EDFB;color:#8B5CF6;border-radius:8px;cursor:pointer;margin-bottom:8px"><i class="ti ti-plus" style="font-size:12px"></i> Agregar productos al grupo</button>
+            <div style="font-size:11px;color:var(--txt2);margin-bottom:4px"><i class="ti ti-tag" style="font-size:11px;vertical-align:-1px"></i> Etiquetas del grupo (para buscar):</div>
+            <div style="display:flex;gap:5px">
+              <input type="text" id="etq-${nom.replace(/[^a-zA-Z0-9]/g,'')}" placeholder="Ej: limpieza, lejias" style="flex:1;font-size:12px">
+              <button onclick="agregarEtiquetaGrupo('${nom.replace(/'/g,"\\'")}')" style="padding:7px 12px;font-size:12px;font-weight:600;border:none;background:#8B5CF6;color:#fff;border-radius:8px;cursor:pointer">Agregar</button>
+            </div>
+          </div>
         </div>`;
       });
     }
@@ -2618,6 +2668,66 @@ async function eliminarGrupo(nombre){
     m.grupo_precio=null;
   }
   rUnir();
+}
+// Etiquetas comunes a todos los productos del grupo
+function getEtiquetasGrupo(nombre){
+  const items=prods.filter(p=>p.grupo_precio===nombre);
+  if(!items.length)return [];
+  let comunes=null;
+  items.forEach(p=>{
+    const tags=(p.subcategoria||'').split('|').filter(Boolean);
+    if(comunes===null)comunes=new Set(tags);
+    else comunes=new Set(tags.filter(t=>comunes.has(t)));
+  });
+  return [...(comunes||[])];
+}
+// Agregar una etiqueta a TODOS los productos del grupo (se suma a las que ya tienen)
+async function agregarEtiquetaGrupo(nombre){
+  const inpId='etq-'+nombre.replace(/[^a-zA-Z0-9]/g,'');
+  const val=document.getElementById(inpId)?.value.trim();
+  if(!val){alert('Escribe una o más etiquetas separadas por coma');return;}
+  const nuevasEtq=val.split(',').map(x=>x.trim()).filter(Boolean);
+  const miembros=prods.filter(p=>p.grupo_precio===nombre);
+  try{
+    for(const m of miembros){
+      const actuales=(m.subcategoria||'').split('|').filter(Boolean);
+      // Sumar solo las que no tenga ya
+      nuevasEtq.forEach(e=>{if(!actuales.some(a=>a.toLowerCase()===e.toLowerCase()))actuales.push(e);});
+      const nuevaSubcat=actuales.join('|');
+      await sb.from('productos').update({subcategoria:nuevaSubcat}).eq('id',m.id);
+      m.subcategoria=nuevaSubcat;
+    }
+    alert('Etiqueta(s) agregada(s) a los '+miembros.length+' productos del grupo. Ahora aparecen al buscar esas palabras.');
+    rUnir();
+  }catch(e){alert('Error al agregar etiqueta: '+e.message);}
+}
+// Abrir modo para agregar productos a un grupo existente
+let grupoDestino=null;
+function abrirAgregarAGrupo(nombre){
+  grupoDestino=nombre;
+  unirSel=new Set();
+  unirModo='agregar';
+  rUnir();
+}
+async function confirmarAgregarAGrupo(){
+  if(!grupoDestino){alert('No hay grupo destino');return;}
+  if(unirSel.size<1){alert('Marca al menos 1 producto');return;}
+  const ids=[...unirSel];
+  try{
+    // Poner el grupo a cada producto marcado
+    for(const id of ids){
+      await sb.from('productos').update({grupo_precio:grupoDestino}).eq('id',id);
+      const p=prods.find(x=>x.id===id);if(p)p.grupo_precio=grupoDestino;
+    }
+    // Sincronizar precios: usar como referencia un producto que YA estaba en el grupo
+    const ref=prods.find(p=>p.grupo_precio===grupoDestino&&!ids.includes(p.id))||prods.find(x=>x.id===ids[0]);
+    if(ref)await sincronizarPreciosGrupo(grupoDestino,ref);
+    alert(ids.length+' producto(s) agregado(s) al grupo "'+grupoDestino+'".');
+    unirSel=new Set();
+    unirModo='ver';
+    const g=grupoDestino;grupoDestino=null;
+    rUnir();rProds(document.getElementById('prod-srch')?.value||'');
+  }catch(e){alert('Error al agregar: '+e.message);}
 }
 function mSProd(l,f){document.getElementById('t-prodl').style.display=l?'block':'none';document.getElementById('t-prodf').style.display=f?'block':'none';}
 function vProds(){mSProd(true,false);const q=document.getElementById('prod-srch')?.value||'';rProds(q);}
