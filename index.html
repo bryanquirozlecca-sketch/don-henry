@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Don Henry — Abarrotes</title>
+<script>
+// Aplicar tema guardado ANTES de pintar (evita parpadeo)
+(function(){try{var t=localStorage.getItem('dh_tema');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();
+</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -17,11 +21,24 @@
   --bg:#F4F6F9;--card:#fff;--border:#E2E8F0;
   --txt:#1A202C;--txt2:#64748B;--txt3:#94A3B8;
 }
+/* ── MODO OSCURO ── */
+[data-theme="dark"]{
+  --g:#2BB888;--gl:#13302A;--gd:#7FE0BF;--gb:#2BB888;
+  --r:#E86A6A;--rl:#3A1E1E;
+  --b:#6BA8E8;--bl:#1A2A3F;
+  --pu:#A79DF0;--pul:#22203A;
+  --a:#E0A74A;--al:#3A2E18;
+  --bg:#0F141A;--card:#1A222B;--border:#2A3642;
+  --txt:#E8EDF2;--txt2:#9BABBA;--txt3:#6B7A8A;
+}
+[data-theme="dark"] .pc .ph,[data-theme="dark"] .ph{background:linear-gradient(180deg,#222C36,#1A222B)}
+[data-theme="dark"] .ph img{background:#F4F6F9;border-radius:8px}
+[data-theme="dark"] .topbar,[data-theme="dark"] .nav{background:rgba(26,34,43,.9)}
 body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(--txt);min-height:100vh;padding-bottom:70px}
 /* LOGIN */
 #login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;background:radial-gradient(130% 130% at 15% 10%,#1D9E75 0%,#0F6E56 48%,#0A5341 100%)}
 #login-screen.hide{display:none}
-.login-card{background:#fff;border-radius:22px;padding:34px 28px;width:100%;max-width:380px;box-shadow:0 24px 70px rgba(10,60,45,.35)}
+.login-card{background:var(--card);border-radius:22px;padding:34px 28px;width:100%;max-width:380px;box-shadow:0 24px 70px rgba(10,60,45,.35)}
 .login-logo{display:flex;align-items:center;gap:12px;margin-bottom:28px}
 .login-logo .lico{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#1D9E75,#0F6E56);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 6px 18px rgba(29,158,117,.35)}
 .login-logo .lico i{font-size:24px;color:#fff}
@@ -29,7 +46,7 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
 .login-sub{font-size:12px;color:var(--txt2);margin-top:2px}
 .login-field{margin-bottom:14px}
 .login-field label{font-size:12px;font-weight:600;color:var(--txt2);display:block;margin-bottom:6px}
-.login-field input{width:100%;font-size:14px;padding:11px 14px;border-radius:11px;border:1.5px solid var(--border);background:#fff;color:var(--txt);outline:none;transition:border-color .15s}
+.login-field input{width:100%;font-size:14px;padding:11px 14px;border-radius:11px;border:1.5px solid var(--border);background:var(--card);color:var(--txt);outline:none;transition:border-color .15s}
 .login-field input:focus{border-color:var(--g)}
 .login-btn{width:100%;padding:13px;background:var(--g);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;transition:opacity .15s;box-shadow:0 4px 14px rgba(29,158,117,.3)}
 .login-btn:hover{opacity:.92}
@@ -190,7 +207,7 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
 .bed{color:var(--b)!important;border-color:#85B7EB!important}.bed:hover{background:var(--bl)!important}
 .bdl{color:var(--r)!important;border-color:#F09595!important}.bdl:hover{background:var(--rl)!important}
 .pp{font-size:10px;padding:2px 7px;border-radius:20px;font-weight:600}
-.pe{background:#EAF3DE;color:#3B6D11}.py{background:#EEEDFE;color:#3C3489}.pm{background:#E6F1FB;color:#0C447C}.pd{background:#FCEBEB;color:#A32D2D}
+.pe{background:#EAF3DE;color:#3B6D11}.py{background:#EEEDFE;color:#3C3489}.pm{background:var(--bl);color:#0C447C}.pd{background:var(--rl);color:#A32D2D}
 .pa{display:flex;gap:6px;margin-top:9px}
 .pa button{flex:1;padding:6px;font-size:11px;border-radius:8px;cursor:pointer;font-weight:600;border:1px solid var(--border);background:transparent;color:var(--txt2);transition:all .15s}
 .pa .bpr{color:var(--b);border-color:#85B7EB}.pa .bdl2{color:var(--r);border-color:#F09595}
@@ -251,7 +268,7 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
 .cierre-hero{background:linear-gradient(135deg,var(--gd),var(--g));border-radius:16px;padding:20px;margin-bottom:14px;color:#fff;text-align:center;box-shadow:0 6px 20px rgba(29,158,117,.3)}
 .ciclo-completo{background:linear-gradient(135deg,#0F6E56,#1D9E75);border-radius:13px;padding:15px;margin-bottom:12px;color:#fff}
 .ciclo-completo h3{font-size:14px;font-weight:600;margin-bottom:5px;display:flex;align-items:center;gap:8px}
-.btn-cerrar-ciclo{padding:10px 18px;background:#fff;color:var(--gd);border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:7px;transition:opacity .15s}
+.btn-cerrar-ciclo{padding:10px 18px;background:var(--card);color:var(--gd);border:none;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:7px;transition:opacity .15s}
 .btn-cerrar-ciclo:hover{opacity:.9}
 .ciclo-card{background:var(--bg);border-radius:11px;padding:11px 13px;margin-bottom:9px;border:1px solid var(--border)}
 .ciclo-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
@@ -331,9 +348,12 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
     <div class="bico"><i class="ti ti-shopping-bag"></i></div>
     <div><div class="bname">Don Henry</div><div class="bsub">Abarrotes · Trujillo</div></div>
   </div>
-  <span id="conn-status" style="font-size:11px;background:var(--bg);padding:4px 10px;border-radius:20px;font-weight:500;color:var(--txt2)">
-    <span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span>
-  </span>
+  <div style="display:flex;align-items:center;gap:8px">
+    <button id="theme-toggle" onclick="toggleTema()" title="Cambiar tema" style="width:34px;height:34px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--txt2);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s"><i class="ti ti-moon" id="theme-icon" style="font-size:16px"></i></button>
+    <span id="conn-status" style="font-size:11px;background:var(--bg);padding:4px 10px;border-radius:20px;font-weight:500;color:var(--txt2)">
+      <span class="status-dot" id="sdot"></span><span id="stxt">Conectando...</span>
+    </span>
+  </div>
 </div>
 
 <div class="nav">
@@ -360,7 +380,7 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
       </button>
     </div>
     <button id="btn-numexacto" onclick="toggleNumExacto()" style="flex-shrink:0;padding:9px 12px;font-size:12px;font-weight:700;border:1px solid var(--border);background:transparent;color:var(--txt2);border-radius:10px;cursor:pointer;white-space:nowrap" title="Cuando está activo, el número cuenta en la búsqueda (ej: marsella 750)"><i class="ti ti-hash" style="font-size:14px;vertical-align:-2px"></i> 123</button>
-    <button onclick="addPendiente()" style="flex-shrink:0;padding:9px 13px;font-size:12px;font-weight:700;border:1px solid #D69E2E;background:#FEF3C7;color:#B45309;border-radius:10px;cursor:pointer;white-space:nowrap" title="Anotar lo que dicta el cliente para buscarlo después"><i class="ti ti-notes" style="font-size:14px;vertical-align:-2px"></i> Anotar</button>
+    <button onclick="addPendiente()" style="flex-shrink:0;padding:9px 13px;font-size:12px;font-weight:700;border:1px solid #D69E2E;background:var(--al);color:#B45309;border-radius:10px;cursor:pointer;white-space:nowrap" title="Anotar lo que dicta el cliente para buscarlo después"><i class="ti ti-notes" style="font-size:14px;vertical-align:-2px"></i> Anotar</button>
   </div>
   <div class="cats" id="cats" style="display:none"></div>
   <div id="subcats" style="display:none;gap:5px;margin-bottom:8px;flex-wrap:wrap"></div>
@@ -646,6 +666,20 @@ let nLCId=1;
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
 const rd2=n=>Math.round(n*100)/100;
+// ── MODO OSCURO ──
+function aplicarIconoTema(){
+  const esDark=document.documentElement.getAttribute('data-theme')==='dark';
+  const icon=document.getElementById('theme-icon');
+  if(icon)icon.className='ti ti-'+(esDark?'sun':'moon');
+}
+function toggleTema(){
+  const esDark=document.documentElement.getAttribute('data-theme')==='dark';
+  if(esDark){document.documentElement.removeAttribute('data-theme');try{localStorage.setItem('dh_tema','light');}catch(e){}}
+  else{document.documentElement.setAttribute('data-theme','dark');try{localStorage.setItem('dh_tema','dark');}catch(e){}}
+  aplicarIconoTema();
+}
+// Sincronizar el ícono al cargar
+document.addEventListener('DOMContentLoaded',aplicarIconoTema);
 const ini=n=>{const p=n.trim().split(' ');return p.length>=2?p[0][0]+p[1][0]:p[0][0];};
 function setConn(ok){
   const dot=document.getElementById('sdot');
@@ -1387,14 +1421,15 @@ function onInpFin(id,tipo,val){
   if(gi<0)return; // no está en carrito, nada que actualizar
   const pk=pkgEf(id);
   const pkgTemp=parseFloat(e.precioKgTemp)||0;
+  const dv=e.danOn?parseFloat(e.danV)||0:0; // descuento por daño, si está activo
   let precio=0,subN='';
   if(tipo==='g'){
     const g=parseFloat(val)||0;if(!g)return;
-    precio=rd2((g/1000)*pk);
+    precio=rd2(Math.max(0,(g/1000)*pk)-dv);
     subN=g+'g';
   }else{
     const s=parseFloat(val)||0;if(!s)return;
-    precio=s;
+    precio=rd2(Math.max(0,s-dv));
     // En modo soles, calcular los gramos equivalentes para el despacho
     const gramos=Math.round(s/(pk||1)*1000);
     subN='S/'+precio+' ('+gramos+'g)';
@@ -2127,7 +2162,7 @@ function mostrarBannerEdicion(id,cliente){
   if(!banner){
     banner=document.createElement('div');
     banner.id='edit-banner';
-    banner.style.cssText='background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px';
+    banner.style.cssText='background:var(--al);border:1px solid #F59E0B;border-radius:12px;padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px';
     const caja=document.getElementById('s-caja');
     caja.insertBefore(banner,caja.firstChild);
   }
@@ -2138,7 +2173,7 @@ function mostrarBannerEdicion(id,cliente){
       <div style="font-size:11px;color:#B45309;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${cliente} · Agrega o quita productos y termina</div>
     </div>
   </div>
-  <button onclick="cancelarEdicionPed()" style="padding:6px 12px;font-size:12px;font-weight:600;border:1px solid #F59E0B;background:#fff;color:#B45309;border-radius:8px;cursor:pointer;white-space:nowrap;flex-shrink:0">Cancelar</button>`;
+  <button onclick="cancelarEdicionPed()" style="padding:6px 12px;font-size:12px;font-weight:600;border:1px solid #F59E0B;background:var(--card);color:#B45309;border-radius:8px;cursor:pointer;white-space:nowrap;flex-shrink:0">Cancelar</button>`;
   banner.style.display='flex';
 }
 
@@ -2611,7 +2646,7 @@ function rUnir(){
             <button onclick="quitarDeGrupo(${p.id})" style="padding:3px 8px;font-size:10px;border:1px solid var(--border);background:transparent;color:var(--txt2);border-radius:6px;cursor:pointer">Quitar</button>
           </div>`).join('')}
           <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
-            <button onclick="abrirAgregarAGrupo('${nom.replace(/'/g,"\\'")}')" style="width:100%;padding:8px;font-size:12px;font-weight:600;border:1px solid #8B5CF6;background:#F3EDFB;color:#8B5CF6;border-radius:8px;cursor:pointer;margin-bottom:8px"><i class="ti ti-plus" style="font-size:12px"></i> Agregar productos al grupo</button>
+            <button onclick="abrirAgregarAGrupo('${nom.replace(/'/g,"\\'")}')" style="width:100%;padding:8px;font-size:12px;font-weight:600;border:1px solid #8B5CF6;background:var(--pul);color:#8B5CF6;border-radius:8px;cursor:pointer;margin-bottom:8px"><i class="ti ti-plus" style="font-size:12px"></i> Agregar productos al grupo</button>
             <div style="font-size:11px;color:var(--txt2);margin-bottom:4px"><i class="ti ti-tag" style="font-size:11px;vertical-align:-1px"></i> Etiquetas del grupo (para buscar):</div>
             <div style="display:flex;gap:5px">
               <input type="text" id="etq-${nom.replace(/[^a-zA-Z0-9]/g,'')}" placeholder="Ej: limpieza, lejias" style="flex:1;font-size:12px">
@@ -2857,7 +2892,7 @@ function htmlPrecioCompra(esAdmin, p, tipo){
     '<div style="margin-bottom:0">',
     '<label style="font-size:12px;color:#64748B;display:block;margin-bottom:4px;font-weight:500">'+lbl+'</label>',
     '<input type="number" id="fp-pc" value="'+pc+'" step="0.10" min="0" placeholder="0.00" ',
-    'style="width:100%;font-size:13px;padding:8px 10px;border-radius:9px;border:1px solid #E2E8F0;background:#fff;color:#1A202C;outline:none">',
+    'style="width:100%;font-size:13px;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:var(--card);color:var(--txt);outline:none">',
     '</div>',
     gan>0 ? '<div style="margin-top:8px;font-size:12px;color:#0F6E56;font-weight:600">Ganancia: S/'+gan.toFixed(2)+unid+' ('+pct+'%)</div>' : '',
     '</div>'
@@ -2961,7 +2996,7 @@ function rFormProd(p){
 
   let sectionHtml = '';
   if(tipoSel==='unidad'){
-    const avisoGrupo=p?.grupo_precio?'<div style="background:#F3EDFB;border:1px solid #C4A0E8;border-radius:9px;padding:9px 11px;margin-bottom:10px;font-size:12px;color:#7C3AED"><i class="ti ti-link" style="font-size:13px;vertical-align:-2px"></i> Este producto está en el grupo <b>"'+p.grupo_precio+'"</b>. Al cambiar su precio, se actualizará en todos los del grupo.</div>':'';
+    const avisoGrupo=p?.grupo_precio?'<div style="background:var(--pul);border:1px solid #C4A0E8;border-radius:9px;padding:9px 11px;margin-bottom:10px;font-size:12px;color:#7C3AED"><i class="ti ti-link" style="font-size:13px;vertical-align:-2px"></i> Este producto está en el grupo <b>"'+p.grupo_precio+'"</b>. Al cambiar su precio, se actualizará en todos los del grupo.</div>':'';
     sectionHtml =
       avisoGrupo+
       '<div class="ff">'+
@@ -3632,7 +3667,7 @@ async function rCuentas(){
           <div style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;${c.activo!==false?'right:2px':'left:2px'};transition:all .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)"></div>
         </div>
       </div>
-      ${enUso?`<button onclick="liberarSesionCuenta('${c.id}','${c.nombre}')" style="width:100%;margin-bottom:8px;padding:7px;font-size:11px;font-weight:600;border:1px solid #F59E0B;background:#FEF3C7;color:#B45309;border-radius:8px;cursor:pointer"><i class="ti ti-lock-open" style="font-size:11px"></i> Liberar sesión (forzar cierre)</button>`:''}
+      ${enUso?`<button onclick="liberarSesionCuenta('${c.id}','${c.nombre}')" style="width:100%;margin-bottom:8px;padding:7px;font-size:11px;font-weight:600;border:1px solid #F59E0B;background:var(--al);color:#B45309;border-radius:8px;cursor:pointer"><i class="ti ti-lock-open" style="font-size:11px"></i> Liberar sesión (forzar cierre)</button>`:''}
       ${c.rol==='atencion'?`<div onclick="togPermProductos('${c.id}',${c.perm_productos===true})" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px;padding:9px 11px;border-radius:9px;border:1px solid ${c.perm_productos===true?'#C4A0E8':'var(--border)'};background:${c.perm_productos===true?'#F3EDFB':'var(--bg)'};cursor:pointer">
         <div style="display:flex;align-items:center;gap:7px;min-width:0">
           <i class="ti ti-package" style="font-size:15px;color:${c.perm_productos===true?'#8B5CF6':'var(--txt3)'};flex-shrink:0"></i>
@@ -3914,7 +3949,7 @@ function rFaltantes(){
         <button class="falt-del" onclick="elimFaltante(${f.id})" title="Eliminar"><i class="ti ti-x"></i></button>
       </div>
       <div style="display:flex;gap:6px;margin-top:8px;margin-left:35px">
-        <button onclick="enviarFaltanteACompras(${f.id})" style="padding:5px 10px;font-size:11px;font-weight:600;border:1px solid #C4A0E8;background:#F3EDFB;color:#8B5CF6;border-radius:7px;cursor:pointer"><i class="ti ti-shopping-cart-plus" style="font-size:11px"></i> Enviar a compras</button>
+        <button onclick="enviarFaltanteACompras(${f.id})" style="padding:5px 10px;font-size:11px;font-weight:600;border:1px solid #C4A0E8;background:var(--pul);color:#8B5CF6;border-radius:7px;cursor:pointer"><i class="ti ti-shopping-cart-plus" style="font-size:11px"></i> Enviar a compras</button>
       </div>
       ${f.marcado?`<div class="prog-bar" id="fprog-${f.id}" style="width:${f.progreso}%"></div>`:''}
     </div>`).join('');
