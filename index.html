@@ -339,7 +339,7 @@ body{background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;color:var(
 <div class="nav">
   <button class="nb on" onclick="go('caja',this)"><i class="ti ti-shopping-cart"></i><span>Caja</span></button>
   <button class="nb" onclick="go('clientes',this)"><i class="ti ti-users"></i><span>Clientes</span></button>
-  <button class="nb" onclick="go('productos',this)"><i class="ti ti-package"></i><span>Stock</span></button>
+  <button class="nb" id="nb-productos" onclick="go('productos',this)"><i class="ti ti-package"></i><span>Stock</span></button>
   <button class="nb" onclick="go('pedidos',this)"><i class="ti ti-receipt"></i><span>Pedidos</span></button>
   <button class="nb" onclick="go('deudas',this)"><i class="ti ti-alert-circle"></i><span>Deudas</span></button>
   <button class="nb" id="nb-compras" onclick="go('compras',this)"><i class="ti ti-clipboard-list"></i><span>Compras</span></button>
@@ -1134,7 +1134,9 @@ function buildCard(id){
   }
   const subsArr=(p.subcategoria||'').split('|').filter(Boolean);
   const subsChips=subsArr.map(function(s){return '<span style="font-size:9px;padding:1px 6px;border-radius:4px;background:var(--pul);color:var(--pu);font-weight:600;margin-right:3px">'+s+'</span>';}).join('');
-  let h='<div class="pcat2">'+p.cat+'</div><div class="pname2">'+p.nombre+'</div>'+(subsChips?'<div style="margin-bottom:3px">'+subsChips+'</div>':'');
+  // Botón editar rápido (solo si el usuario puede editar productos)
+  const btnEdit=puedeEditarProd()?`<button onclick="editarDesdeCaja(${p.id})" title="Editar producto" style="position:absolute;top:0;right:0;width:26px;height:26px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--txt2);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:3"><i class="ti ti-edit" style="font-size:13px"></i></button>`:'';
+  let h='<div style="position:relative">'+btnEdit+'<div class="pcat2">'+p.cat+'</div><div class="pname2" style="'+(btnEdit?'padding-right:30px':'')+'">'+p.nombre+'</div></div>'+(subsChips?'<div style="margin-bottom:3px">'+subsChips+'</div>':'');
   if(p.tipo==='unidad'){
     if(p.stock===0)h+=`<div style="display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:1px 7px;border-radius:20px;background:var(--rl);color:var(--r);font-weight:600;margin-bottom:4px"><i class="ti ti-x" style="font-size:9px"></i> Sin stock</div>`;
     else if(p.stock<=STOCK_MIN)h+=`<div style="display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:1px 7px;border-radius:20px;background:var(--al);color:var(--a);font-weight:600;margin-bottom:4px"><i class="ti ti-alert-triangle" style="font-size:9px"></i> Solo ${p.stock}</div>`;
@@ -2731,6 +2733,18 @@ async function confirmarAgregarAGrupo(){
 }
 function mSProd(l,f){document.getElementById('t-prodl').style.display=l?'block':'none';document.getElementById('t-prodf').style.display=f?'block':'none';}
 function vProds(){mSProd(true,false);const q=document.getElementById('prod-srch')?.value||'';rProds(q);}
+// ¿El usuario actual puede editar productos? (admin siempre; atención solo si tiene permiso)
+function puedeEditarProd(){
+  if(!usuarioActual)return false;
+  if(usuarioActual.rol==='admin')return true;
+  return usuarioActual.rol==='atencion'&&usuarioActual.perm_productos===true;
+}
+// Editar un producto directamente desde la caja (abre la pantalla de productos en el formulario)
+function editarDesdeCaja(id){
+  if(!puedeEditarProd())return;
+  go('productos',document.getElementById('nb-productos'));
+  setTimeout(()=>abrirFProd(id),60);
+}
 function abrirFProd(id=null){ePId=id;const p=id?prods.find(x=>x.id===id):null;tipoSel=p?.tipo||'unidad';mSProd(false,true);rFormProd(p);}
 async function duplicarProd(id){
   const p=prods.find(x=>x.id===id);if(!p)return;
@@ -2746,7 +2760,7 @@ async function duplicarProd(id){
   // Abrir formulario de edición directo
   setTimeout(()=>abrirFProd(data.id),400);
 }
-async function elimProd(id){const p=prods.find(x=>x.id===id);if(!p||!confirm(`¿Eliminar "${p.nombre}"?`))return;await sb.from('productos').delete().eq('id',id);prods=prods.filter(x=>x.id!==id);delete EU[id];delete EI[id];carrito=carrito.filter(c=>c.id!==id&&c.prodId!==id);rProds();rCats();rP();actuBadge();toastEl('tp-toast','tp-txt',`"${p.nombre}" eliminado`);}
+async function elimProd(id){const p=prods.find(x=>x.id===id);if(!p||!confirm(`¿Eliminar "${p.nombre}"?`))return;const antesSnap=snapshotProd(p);await sb.from('productos').delete().eq('id',id);await registrarCambio('eliminar',id,p.nombre,antesSnap,null);prods=prods.filter(x=>x.id!==id);delete EU[id];delete EI[id];carrito=carrito.filter(c=>c.id!==id&&c.prodId!==id);rProds();rCats();rP();actuBadge();toastEl('tp-toast','tp-txt',`"${p.nombre}" eliminado`);}
 function selTipo(t){tipoSel=t;rFormProd(ePId?prods.find(x=>x.id===ePId):null);}
 function fCajU(){return parseInt(document.getElementById('fp-cj')?.value)||24;}
 function fBase(){return parseFloat(document.getElementById('fp-p')?.value)||0;}
@@ -3081,6 +3095,25 @@ async function subirImagen(file,prodId){
   // Cache-busting para que se vea la nueva imagen al instante
   return data.publicUrl+'?t='+Date.now();
 }
+// Campos que vale la pena guardar en el historial (precios y config comercial)
+const CAMPOS_HIST=['nombre','cat','stock','tipo','subcategoria','precio','precio_kg','precio_compra',
+  'desc_q_on','desc_q_precio','desc_q_total','desc_m_on','desc_m_precio','desc_m_total',
+  'desc_d_on','desc_d_precio','desc_d_total','desc_cj_on','desc_cj_precio','desc_cj_total','desc_cj_uds',
+  'sacos','bolsas','bolsas_pred','precios_volumen','grupo_precio'];
+function snapshotProd(p){
+  if(!p)return null;
+  const o={};CAMPOS_HIST.forEach(k=>{if(p[k]!==undefined)o[k]=p[k];});
+  return o;
+}
+async function registrarCambio(accion,prodId,nombre,antes,despues){
+  try{
+    await sb.from('historial_cambios').insert({
+      producto_id:prodId,producto_nombre:nombre,
+      usuario_id:usuarioActual?.id||null,usuario_nombre:usuarioActual?.nombre||'',
+      accion,datos_antes:antes,datos_despues:despues
+    });
+  }catch(e){console.error('No se pudo registrar el cambio',e);}
+}
 async function guardarProd(){
   const nom=document.getElementById('fp-n')?.value.trim();if(!nom){alert('Ingresa el nombre');return;}
   const cat=document.getElementById('fp-c')?.value||cats[0];const stock=parseInt(document.getElementById('fp-s')?.value)||0;
@@ -3090,10 +3123,15 @@ async function guardarProd(){
   else if(tipoSel==='peso'){const kg=parseFloat(document.getElementById('fp-kg')?.value)||0;if(!kg){alert('Ingresa el precio por kilo');return;}datos.precio_kg=kg;datos.precio=kg;datos.sacos=getSacos();datos.bolsas_pred=getBolsas();datos.bolsas=[];datos.perm_danio=false;datos.precios_volumen=getVol();datos.botones_peso=getBtnPeso();if(pcInput)datos.precio_compra=pcInput;}
   else{const bolsas=getBolsas();if(!bolsas.length){alert('Agrega al menos una bolsa');return;}datos.bolsas=bolsas;datos.precio=bolsas[0].precio;datos.precio_kg=0;datos.sacos=[];datos.bolsas_pred=bolsas;datos.perm_danio=false;}
   if(ePId){
+    // Capturar estado ANTES de modificar (para el historial)
+    const antesSnap=snapshotProd(prods.find(x=>x.id===ePId));
     const imgFile=document.getElementById('fp-img')?.files[0];
     if(imgFile){try{datos.imagen_url=await subirImagen(imgFile,ePId);}catch(e){console.error('Error subiendo imagen',e);}}
     else if(imgQuitada){datos.imagen_url='';}
     await sb.from('productos').update(datos).eq('id',ePId);const idx=prods.findIndex(x=>x.id===ePId);if(idx>=0){prods[idx]={...prods[idx],...datos};initE(prods[idx]);}
+    // Registrar el cambio en el historial
+    const despuesSnap=snapshotProd(prods.find(x=>x.id===ePId));
+    await registrarCambio('editar',ePId,nom,antesSnap,despuesSnap);
     // Si el producto está en un grupo de precio, actualizar a todos los del grupo
     const prodEditado=prods.find(x=>x.id===ePId);
     if(prodEditado&&prodEditado.grupo_precio){
@@ -3108,6 +3146,7 @@ async function guardarProd(){
       const imgFile=document.getElementById('fp-img')?.files[0];
       if(imgFile){try{const url=await subirImagen(imgFile,data.id);await sb.from('productos').update({imagen_url:url}).eq('id',data.id);data.imagen_url=url;}catch(e){console.error('Error subiendo imagen',e);}}
       prods.push(data);initE(data);
+      await registrarCambio('crear',data.id,nom,null,snapshotProd(data));
     }
     toastEl('tp-toast','tp-txt',`"${nom}" guardado`);
   }
@@ -3362,7 +3401,7 @@ async function cargarPerfil(user){
     if(btn){btn.disabled=false;btn.innerHTML='<i class="ti ti-login"></i> Ingresar';}
     return;
   }
-  usuarioActual={id:user.id,email:user.email,nombre:rol.nombre,rol:rol.rol};
+  usuarioActual={id:user.id,email:user.email,nombre:rol.nombre,rol:rol.rol,perm_productos:rol.perm_productos===true};
   // Control de sesión única (solo cuentas que NO son admin)
   if(rol.rol!=='admin'){
     const ok=await verificarSesionUnica(user.id);
@@ -3459,7 +3498,11 @@ function ajustarNav(){
     atencion:['caja','pedidos','compras','faltantes'],
     cliente:['vitrina'],
   };
-  const tabs=permisos[rol]||[];
+  const tabs=[...(permisos[rol]||[])];
+  // Si atención tiene permiso de productos, le damos acceso a la pestaña Stock
+  if(rol==='atencion'&&usuarioActual?.perm_productos===true&&!tabs.includes('productos')){
+    tabs.splice(tabs.indexOf('caja')+1,0,'productos');
+  }
   // Ocultar nav completo para cliente
   const nav=document.querySelector('.nav');
   if(rol==='cliente'){nav.style.display='none';document.body.style.paddingBottom='0';go('vitrina',null);return;}
@@ -3483,6 +3526,20 @@ function ajustarNav(){
       const div=document.createElement('div');
       div.id='s-cuentas';div.className='scr';
       div.innerHTML='<div id="cuentas-content"></div>';
+      document.getElementById('app-screen').appendChild(div);
+    }
+    // Agregar tab de Historial de cambios (solo admin)
+    if(nav&&!document.getElementById('nb-historial')){
+      const btn=document.createElement('button');
+      btn.className='nb';btn.id='nb-historial';
+      btn.setAttribute('onclick',"go('historial',this)");
+      btn.innerHTML='<i class="ti ti-history"></i><span>Cambios</span>';
+      nav.appendChild(btn);
+    }
+    if(!document.getElementById('s-historial')){
+      const div=document.createElement('div');
+      div.id='s-historial';div.className='scr';
+      div.innerHTML='<div id="historial-content"></div>';
       document.getElementById('app-screen').appendChild(div);
     }
   }
@@ -3551,6 +3608,18 @@ async function rCuentas(){
         </div>
       </div>
       ${enUso?`<button onclick="liberarSesionCuenta('${c.id}','${c.nombre}')" style="width:100%;margin-bottom:8px;padding:7px;font-size:11px;font-weight:600;border:1px solid #F59E0B;background:#FEF3C7;color:#B45309;border-radius:8px;cursor:pointer"><i class="ti ti-lock-open" style="font-size:11px"></i> Liberar sesión (forzar cierre)</button>`:''}
+      ${c.rol==='atencion'?`<div onclick="togPermProductos('${c.id}',${c.perm_productos===true})" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px;padding:9px 11px;border-radius:9px;border:1px solid ${c.perm_productos===true?'#C4A0E8':'var(--border)'};background:${c.perm_productos===true?'#F3EDFB':'var(--bg)'};cursor:pointer">
+        <div style="display:flex;align-items:center;gap:7px;min-width:0">
+          <i class="ti ti-package" style="font-size:15px;color:${c.perm_productos===true?'#8B5CF6':'var(--txt3)'};flex-shrink:0"></i>
+          <div style="min-width:0">
+            <div style="font-size:12px;font-weight:600;color:var(--txt)">Editar productos y precios</div>
+            <div style="font-size:10px;color:var(--txt2)">${c.perm_productos===true?'Puede crear, editar y eliminar productos':'Sin acceso a Stock'}</div>
+          </div>
+        </div>
+        <div style="width:38px;height:22px;border-radius:20px;background:${c.perm_productos===true?'#8B5CF6':'var(--border)'};position:relative;flex-shrink:0;transition:background .2s">
+          <div style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;${c.perm_productos===true?'right:2px':'left:2px'};transition:all .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)"></div>
+        </div>
+      </div>`:''}
       <div class="act-row">
         <button class="bed" onclick="abrirFCuenta('${c.id}','${c.nombre}','${c.email}','${c.rol}')"><i class="ti ti-edit" style="font-size:11px"></i> Editar</button>
         <button class="bdl" onclick="elimCuenta('${c.id}','${c.nombre}')"><i class="ti ti-trash" style="font-size:11px"></i> Eliminar</button>
@@ -3602,6 +3671,12 @@ async function togCuentaActivo(id,activo){
   const nuevoEstado=!activo;
   await sb.from('roles_usuario').update({activo:nuevoEstado}).eq('id',id);
   toastEl('cuentas-toast','cuentas-toast-txt',nuevoEstado?'Acceso activado':'Acceso desactivado');
+  await rCuentas();
+}
+async function togPermProductos(id,tiene){
+  const nuevoEstado=!tiene;
+  await sb.from('roles_usuario').update({perm_productos:nuevoEstado}).eq('id',id);
+  toastEl('cuentas-toast','cuentas-toast-txt',nuevoEstado?'Permiso de editar productos activado':'Permiso de editar productos quitado');
   await rCuentas();
 }
 
@@ -3656,6 +3731,111 @@ async function elimCuenta(id,nombre){
   await sb.from('roles_usuario').delete().eq('id',id);
   toastEl('cuentas-toast','cuentas-toast-txt',`"${nombre}" eliminado`);
   await rCuentas();
+}
+
+// ── HISTORIAL DE CAMBIOS (solo Admin) ─────────────────────────────────────────
+// Etiquetas legibles de cada campo
+const HIST_LBL={nombre:'Nombre',cat:'Categoría',stock:'Stock',tipo:'Tipo',subcategoria:'Etiquetas',
+  precio:'Precio',precio_kg:'Precio x kilo',precio_compra:'Precio compra',
+  desc_q_on:'Cuarto activo',desc_q_total:'Precio cuarto',desc_q_precio:'Precio/u cuarto',
+  desc_m_on:'Media activa',desc_m_total:'Precio media',desc_m_precio:'Precio/u media',
+  desc_d_on:'Docena activa',desc_d_total:'Precio docena',desc_d_precio:'Precio/u docena',
+  desc_cj_on:'Caja activa',desc_cj_total:'Precio caja',desc_cj_precio:'Precio/u caja',desc_cj_uds:'Uds. caja',
+  grupo_precio:'Grupo de precio'};
+function fmtValHist(v){
+  if(v===null||v===undefined||v==='')return '—';
+  if(v===true)return 'Sí';if(v===false)return 'No';
+  if(Array.isArray(v))return v.length+' ítem(s)';
+  if(typeof v==='object')return JSON.stringify(v).slice(0,40);
+  return String(v);
+}
+// Calcula las diferencias entre dos snapshots (solo campos que cambiaron)
+function difHist(antes,despues){
+  const difs=[];
+  const keys=new Set([...Object.keys(antes||{}),...Object.keys(despues||{})]);
+  keys.forEach(k=>{
+    if(!HIST_LBL[k])return; // solo mostrar campos con etiqueta legible
+    const a=antes?antes[k]:undefined;const d=despues?despues[k]:undefined;
+    const sa=JSON.stringify(a),sd=JSON.stringify(d);
+    if(sa!==sd)difs.push({campo:k,antes:a,despues:d});
+  });
+  return difs;
+}
+async function rHistorial(){
+  const cont=document.getElementById('historial-content');if(!cont)return;
+  cont.innerHTML='<div class="empty"><div class="spin" style="margin:0 auto"></div><p style="margin-top:8px">Cargando historial...</p></div>';
+  const{data}=await sb.from('historial_cambios').select('*').order('created_at',{ascending:false}).limit(150);
+  const lista=data||[];
+  const accLbl={crear:'Creó',editar:'Editó',eliminar:'Eliminó'};
+  const accIcon={crear:'ti-plus',editar:'ti-edit',eliminar:'ti-trash'};
+  const accColor={crear:'var(--g)',editar:'#8B5CF6',eliminar:'var(--r)'};
+  let h=`<div id="hist-toast" class="toast ok" style="margin-bottom:12px"><i class="ti ti-check"></i><span id="hist-toast-txt"></span></div>
+    <div style="background:var(--bl);border-radius:10px;padding:9px 12px;font-size:11px;color:var(--b);margin-bottom:14px;border:1px solid #85B7EB;display:flex;gap:7px">
+      <i class="ti ti-info-circle" style="font-size:15px;flex-shrink:0;margin-top:1px"></i>
+      <span>Aquí ves cada cambio en los productos: quién, cuándo y qué cambió. Si algo quedó mal, puedes <strong>deshacerlo</strong>.</span>
+    </div>`;
+  if(!lista.length){
+    h+='<div class="empty"><i class="ti ti-history"></i><p>Sin cambios registrados todavía</p></div>';
+    cont.innerHTML=h;return;
+  }
+  h+=lista.map(c=>{
+    const fecha=new Date(c.created_at);
+    const fechaStr=fecha.toLocaleDateString('es-PE',{day:'2-digit',month:'short'})+' · '+fecha.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'});
+    const difs=c.accion==='editar'?difHist(c.datos_antes,c.datos_despues):[];
+    let detalle='';
+    if(c.accion==='editar'){
+      if(difs.length){
+        detalle=`<div style="margin-top:8px;display:flex;flex-direction:column;gap:5px">`+difs.slice(0,8).map(d=>
+          `<div style="display:flex;align-items:center;gap:7px;font-size:12px;flex-wrap:wrap">
+            <span style="color:var(--txt2);min-width:85px">${HIST_LBL[d.campo]}</span>
+            <span style="color:var(--r);text-decoration:line-through">${fmtValHist(d.antes)}</span>
+            <i class="ti ti-arrow-right" style="font-size:11px;color:var(--txt3)"></i>
+            <span style="color:var(--g);font-weight:700">${fmtValHist(d.despues)}</span>
+          </div>`).join('')+(difs.length>8?`<div style="font-size:11px;color:var(--txt3)">y ${difs.length-8} cambio(s) más</div>`:'')+`</div>`;
+      }else{
+        detalle=`<div style="margin-top:6px;font-size:11px;color:var(--txt3)">Sin cambios visibles en precios o datos principales</div>`;
+      }
+    }
+    // Botón deshacer: solo editar y eliminar, no deshecho, y solo admin
+    const puedeDeshacer=usuarioActual?.rol==='admin'&&!c.deshecho&&(c.accion==='editar'||c.accion==='eliminar');
+    return `<div style="background:var(--card);border:1px solid var(--border);border-radius:13px;padding:13px;margin-bottom:10px;${c.deshecho?'opacity:.55':''}">
+      <div style="display:flex;align-items:flex-start;gap:10px">
+        <div style="width:34px;height:34px;border-radius:9px;background:${accColor[c.accion]}1a;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <i class="ti ${accIcon[c.accion]}" style="font-size:16px;color:${accColor[c.accion]}"></i>
+        </div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;color:var(--txt)"><strong>${c.usuario_nombre||'Alguien'}</strong> <span style="color:var(--txt2)">${accLbl[c.accion]||c.accion}</span> <strong>${c.producto_nombre||'un producto'}</strong></div>
+          <div style="font-size:11px;color:var(--txt3);margin-top:1px"><i class="ti ti-clock" style="font-size:10px;vertical-align:-1px"></i> ${fechaStr}${c.deshecho?' · <span style="color:var(--a);font-weight:600">Deshecho</span>':''}</div>
+          ${detalle}
+        </div>
+      </div>
+      ${puedeDeshacer?`<button onclick="deshacerCambio(${c.id})" style="width:100%;margin-top:10px;padding:8px;font-size:12px;font-weight:600;border:1px solid var(--a);background:var(--al);color:var(--ad,#B45309);border-radius:8px;cursor:pointer"><i class="ti ti-arrow-back-up" style="font-size:12px"></i> Deshacer este cambio</button>`:''}
+    </div>`;
+  }).join('');
+  cont.innerHTML=h;
+}
+async function deshacerCambio(histId){
+  const{data:c}=await sb.from('historial_cambios').select('*').eq('id',histId).single();
+  if(!c){alert('No se encontró el cambio');return;}
+  let msg='';
+  if(c.accion==='editar')msg=`¿Deshacer el cambio? "${c.producto_nombre}" volverá a sus valores anteriores.`;
+  else if(c.accion==='eliminar')msg=`¿Restaurar "${c.producto_nombre}"? Se volverá a crear con sus datos.`;
+  if(!confirm(msg))return;
+  try{
+    if(c.accion==='editar'){
+      // Restaurar los datos "antes"
+      await sb.from('productos').update(c.datos_antes).eq('id',c.producto_id);
+      const idx=prods.findIndex(x=>x.id===c.producto_id);
+      if(idx>=0){prods[idx]={...prods[idx],...c.datos_antes};initE(prods[idx]);}
+    }else if(c.accion==='eliminar'){
+      // Volver a crear el producto con los datos que tenía
+      const{data:nuevo}=await sb.from('productos').insert(c.datos_antes).select().single();
+      if(nuevo){prods.push(nuevo);initE(nuevo);}
+    }
+    await sb.from('historial_cambios').update({deshecho:true}).eq('id',histId);
+    toastEl('hist-toast','hist-toast-txt','Cambio deshecho correctamente');
+    rCats();rP();rHistorial();
+  }catch(e){alert('No se pudo deshacer: '+e.message);}
 }
 
 // ── FALTANTES ALMACÉN ─────────────────────────────────────────────────────────
@@ -3792,6 +3972,7 @@ async function go(name,btn){
   if(name==='categorias')renderCatsList();
   if(name==='cuentas')rCuentas();
   if(name==='estadisticas')cargarEstadisticas();
+  if(name==='historial')rHistorial();
 }
 
 // ── INICIO ─────────────────────────────────────────────────────────────────────
